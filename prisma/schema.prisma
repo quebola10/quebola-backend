@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Usuarios ──────────────────────────────────────────────────────────────────
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  googleId      String?   @unique
+  alias         String?   @unique
+  name          String
+  avatar        String?
+  bio           String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  status        UserStatus @default(ACTIVE)
+  lastSeen      DateTime?
+  isOnline      Boolean   @default(false)
+  pushToken     String?   // FCM token para push notifications
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relaciones
+  roomMembers   RoomMember[]
+  sentMessages  Message[]    @relation("SentMessages")
+  contacts      Contact[]    @relation("UserContacts")
+  contactOf     Contact[]    @relation("ContactOf")
+  reportsMade   Report[]     @relation("ReportsMade")
+  reportsAbout  Report[]     @relation("ReportsAbout")
+  sessions      Session[]
+
+  @@index([email])
+  @@index([alias])
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+// ── Salas de chat ─────────────────────────────────────────────────────────────
+model Room {
+  id          String     @id @default(uuid())
+  type        RoomType   @default(DIRECT)
+  name        String?    // Solo para grupos
+  avatar      String?    // Avatar del grupo
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  members     RoomMember[]
+  messages    Message[]
+
+  @@index([type])
+}
+
+enum RoomType {
+  DIRECT  // 1:1
+  GROUP   // Grupo
+}
+
+// ── Miembros de sala ──────────────────────────────────────────────────────────
+model RoomMember {
+  id          String    @id @default(uuid())
+  roomId      String
+  userId      String
+  role        MemberRole @default(MEMBER)
+  joinedAt    DateTime  @default(now())
+  lastReadAt  DateTime?
+
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+}
+
+enum MemberRole {
+  MEMBER
+  ADMIN
+}
+
+// ── Mensajes ──────────────────────────────────────────────────────────────────
+model Message {
+  id          String      @id @default(uuid())
+  roomId      String
+  senderId    String
+  type        MessageType @default(TEXT)
+  content     String?     // Texto o URL del media
+  mediaUrl    String?     // URL del archivo
+  mimeType    String?     // image/jpeg, audio/ogg, etc.
+  duration    Int?        // Duración en segundos (audio/video)
+  replyToId   String?     // Para responder a un mensaje
+  deletedAt   DateTime?   // Mensaje borrado (soft delete)
+  expiresAt   DateTime?   // Mensajes temporales
+  createdAt   DateTime    @default(now())
+
+  room        Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender      User        @relation("SentMessages", fields: [senderId], references: [id])
+  replyTo     Message?    @relation("Replies", fields: [replyToId], references: [id])
+  replies     Message[]   @relation("Replies")
+  reports     Report[]
+
+  @@index([roomId])
+  @@index([senderId])
+  @@index([createdAt])
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  AUDIO
+  VIDEO
+  DOCUMENT
+  STICKER
+  CALL        // Registro de llamada
+  SYSTEM      // Mensaje del sistema (ej: "X se unió al grupo")
+}
+
+// ── Contactos ─────────────────────────────────────────────────────────────────
+model Contact {
+  id          String        @id @default(uuid())
+  userId      String
+  contactId   String
+  status      ContactStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+
+  user        User          @relation("UserContacts", fields: [userId], references: [id], onDelete: Cascade)
+  contact     User          @relation("ContactOf", fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contactId])
+  @@index([userId])
+  @@index([contactId])
+}
+
+enum ContactStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+}
+
+// ── Reportes/Denuncias ────────────────────────────────────────────────────────
+model Report {
+  id          String        @id @default(uuid())
+  reporterId  String
+  reportedId  String
+  messageId   String?
+  reason      String
+  status      ReportStatus  @default(PENDING)
+  notes       String?       // Notas del moderador
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  reporter    User          @relation("ReportsMade", fields: [reporterId], references: [id])
+  reported    User          @relation("ReportsAbout", fields: [reportedId], references: [id])
+  message     Message?      @relation(fields: [messageId], references: [id])
+
+  @@index([status])
+  @@index([reportedId])
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+// ── Sesiones ──────────────────────────────────────────────────────────────────
+model Session {
+  id          String    @id @default(uuid())
+  userId      String
+  token       String    @unique
+  deviceInfo  String?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}

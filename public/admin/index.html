@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quebola — Admin Panel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0f;--sidebar:#111118;--card:#16161e;--border:#2a2a3a;
+  --text:#e8e8f0;--muted:#888;--accent:#6c63ff;--accent2:#4ade80;
+  --red:#ef4444;--yellow:#f59e0b;--blue:#3b82f6;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+/* SIDEBAR */
+.sidebar{width:220px;background:var(--sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:0;position:fixed;height:100vh;z-index:10}
+.logo{padding:20px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo svg{width:28px;height:28px}
+.logo span{font-size:18px;font-weight:700;color:var(--text);letter-spacing:.5px}
+nav{flex:1;padding:8px 0;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;color:var(--muted);font-size:13.5px;border-left:3px solid transparent;transition:all .15s}
+.nav-item:hover,.nav-item.active{color:var(--text);background:rgba(108,99,255,.08);border-left-color:var(--accent)}
+.nav-item svg{width:18px;height:18px;flex-shrink:0}
+.sidebar-footer{padding:14px 16px;border-top:1px solid var(--border)}
+.admin-badge{font-size:11px;color:var(--muted);margin-bottom:6px}
+/* MAIN */
+.main{margin-left:220px;flex:1;padding:24px;overflow-y:auto}
+.section{display:none}
+.section.active{display:block}
+h1{font-size:22px;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+h1 svg{width:22px;height:22px;color:var(--accent)}
+/* LOGIN */
+#login-screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100}
+.login-box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:36px;width:380px}
+.login-box h2{font-size:20px;font-weight:700;margin-bottom:6px}
+.login-box p{color:var(--muted);font-size:13px;margin-bottom:24px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;background:#1e1e2a;border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:14px;outline:none}
+.field input:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#5b52e0}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-sm{padding:6px 12px;font-size:12px}
+.btn-block{width:100%;justify-content:center;margin-top:4px}
+.error-msg{color:var(--red);font-size:13px;margin-top:10px;min-height:18px}
+/* STATS GRID */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:28px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.stat-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.stat-icon.purple{background:rgba(108,99,255,.15);color:var(--accent)}
+.stat-icon.green{background:rgba(74,222,128,.15);color:var(--accent2)}
+.stat-icon.blue{background:rgba(59,130,246,.15);color:var(--blue)}
+.stat-icon.yellow{background:rgba(245,158,11,.15);color:var(--yellow)}
+.stat-icon.red{background:rgba(239,68,68,.15);color:var(--red)}
+.stat-icon svg{width:20px;height:20px}
+.stat-value{font-size:28px;font-weight:700}
+.stat-label{font-size:12px;color:var(--muted)}
+/* TABLE */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.card-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.search-input{flex:1;background:#1e1e2a;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px;outline:none}
+.search-input::placeholder{color:var(--muted)}
+.search-input:focus{border-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:11px 16px;text-align:left;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02)}
+td{padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.025)}
+.user-cell{display:flex;align-items:center;gap:10px}
+.avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;background:var(--border)}
+.avatar-placeholder{width:34px;height:34px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0}
+.user-info .name{font-weight:600;font-size:13px}
+.user-info .alias{color:var(--muted);font-size:11px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-active{background:rgba(74,222,128,.15);color:var(--accent2)}
+.badge-banned{background:rgba(239,68,68,.15);color:var(--red)}
+.badge-suspended{background:rgba(245,158,11,.15);color:var(--yellow)}
+.badge-admin{background:rgba(108,99,255,.15);color:var(--accent)}
+.badge-user{background:rgba(255,255,255,.06);color:var(--muted)}
+.badge-online{background:rgba(74,222,128,.15);color:var(--accent2)}
+.badge-offline{background:rgba(255,255,255,.05);color:var(--muted)}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:28px;width:420px;max-width:95vw}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:6px}
+.modal p{color:var(--muted);font-size:13px;margin-bottom:20px}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+/* PAGINATION */
+.pagination{display:flex;align-items:center;gap:8px;padding:14px 20px;border-top:1px solid var(--border);justify-content:flex-end}
+.page-btn{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:6px;padding:5px 12px;color:var(--text);cursor:pointer;font-size:12px}
+.page-btn:hover{background:rgba(255,255,255,.1)}
+.page-btn.active{background:var(--accent);border-color:var(--accent)}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 18px;font-size:13px;z-index:999;display:none;align-items:center;gap:8px;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.toast.show{display:flex}
+.toast.success{border-color:rgba(74,222,128,.4)}
+.toast.error{border-color:rgba(239,68,68,.4)}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h2>Quebola Admin</h2>
+    <p>Panel de administración</p>
+    <div class="field"><label>Email</label><input id="login-email" type="email" placeholder="admin@quebola.vip" autocomplete="off"></div>
+    <div class="field"><label>Contraseña</label><input id="login-pass" type="password" placeholder="••••••••" autocomplete="new-password"></div>
+    <button class="btn btn-primary btn-block" onclick="doLogin()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+      Entrar
+    </button>
+    <div class="error-msg" id="login-error"></div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="sidebar" style="display:none">
+  <div class="logo">
+    <svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" fill="#6c63ff"/><path d="M8 14c0-3.3 2.7-6 6-6s6 2.7 6 6-2.7 6-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="14" r="2" fill="#fff"/></svg>
+    <span>Quebola</span>
+  </div>
+  <nav>
+    <div class="nav-item active" onclick="showSection('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" onclick="showSection('users')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Usuarios
+    </div>
+    <div class="nav-item" onclick="showSection('rooms')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Conversaciones
+    </div>
+    <div class="nav-item" onclick="showSection('reports')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Reportes
+    </div>
+    <div class="nav-item" onclick="showSection('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Configuración
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="admin-badge" id="admin-name">Admin</div>
+    <button class="btn btn-sm" style="width:100%;background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--border)" onclick="doLogout()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      Cerrar sesión
+    </button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main" id="main-content" style="display:none">
+
+  <!-- DASHBOARD -->
+  <div class="section active" id="sec-dashboard">
+    <h1>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </h1>
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card"><div class="stat-icon purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><div class="stat-value" id="st-total">—</div><div class="stat-label">Usuarios totales</div></div>
+      <div class="stat-card"><div class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div class="stat-value" id="st-online">—</div><div class="stat-label">En línea ahora</div></div>
+      <div class="stat-card"><div class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div class="stat-value" id="st-msgs">—</div><div class="stat-label">Mensajes enviados</div></div>
+      <div class="stat-card"><div class="stat-icon yellow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div><div class="stat-value" id="st-rooms">—</div><div class="stat-label">Conversaciones</div></div>
+      <div class="stat-card"><div class="stat-icon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div><div class="stat-value" id="st-reports">—</div><div class="stat-label">Reportes pendientes</div></div>
+    </div>
+  </div>
+
+  <!-- USERS -->
+  <div class="section" id="sec-users">
+    <h1>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Usuarios
+    </h1>
+    <div class="card">
+      <div class="card-header">
+        <input class="search-input" id="user-search" placeholder="Buscar por nombre, email o alias..." oninput="searchUsers(this.value)">
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Usuario</th><th>Email</th><th>Estado</th><th>Rol</th><th>Conexión</th><th>Registro</th><th>Acciones</th></tr></thead>
+          <tbody id="user-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="user-pagination"></div>
+    </div>
+  </div>
+
+  <!-- ROOMS -->
+  <div class="section" id="sec-rooms">
+    <h1>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Conversaciones
+    </h1>
+    <div class="card">
+      <table>
+        <thead><tr><th>ID de sala</th><th>Participantes</th><th>Mensajes</th><th>Creada</th></tr></thead>
+        <tbody id="rooms-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- REPORTS -->
+  <div class="section" id="sec-reports">
+    <h1>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Reportes
+    </h1>
+    <div class="card">
+      <table>
+        <thead><tr><th>Reportado por</th><th>Usuario reportado</th><th>Razón</th><th>Estado</th><th>Acción</th></tr></thead>
+        <tbody id="reports-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="section" id="sec-settings">
+    <h1>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Configuración
+    </h1>
+    <div class="card" style="padding:24px">
+      <p style="color:var(--muted);font-size:13px">Configuración del sistema disponible próximamente.</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Gestionar usuario -->
+<div class="modal-overlay" id="modal-user">
+  <div class="modal">
+    <h3 id="modal-user-name">Gestionar usuario</h3>
+    <p id="modal-user-email">—</p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="background:rgba(74,222,128,.1);color:#4ade80;border:1px solid rgba(74,222,128,.3)" onclick="setStatus('ACTIVE')">Activar</button>
+        <button class="btn btn-sm" style="background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.3)" onclick="setStatus('SUSPENDED')">Suspender</button>
+        <button class="btn btn-sm btn-danger" onclick="setStatus('BANNED')">Banear</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+        <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:8px">Nueva contraseña para el usuario:</label>
+        <div style="display:flex;gap:8px">
+          <input id="new-pass-input" type="password" placeholder="Min. 6 caracteres" style="flex:1;background:#1e1e2a;border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px;outline:none">
+          <button class="btn btn-sm btn-primary" onclick="setPassword()">Guardar</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+        <button class="btn btn-sm btn-danger" onclick="confirmDelete()" style="width:100%;justify-content:center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          Eliminar usuario permanentemente
+        </button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" style="background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--border)" onclick="closeModal('modal-user')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Confirmar eliminación -->
+<div class="modal-overlay" id="modal-delete">
+  <div class="modal">
+    <h3>Eliminar usuario</h3>
+    <p>Esta acción es permanente. Se eliminarán todos los mensajes, contactos y datos del usuario. No se puede deshacer.</p>
+    <div class="modal-footer">
+      <button class="btn btn-sm" style="background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--border)" onclick="closeModal('modal-delete')">Cancelar</button>
+      <button class="btn btn-sm btn-danger" onclick="deleteUser()">Eliminar permanentemente</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';
+let authToken = localStorage.getItem('qb_admin_token');
+let currentUserId = null;
+let currentPage = 1;
+let searchTimeout = null;
+
+// ─── LOGIN ──────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const err   = document.getElementById('login-error');
+  err.textContent = '';
+  if (!email || !pass) { err.textContent = 'Completa todos los campos.'; return; }
+  try {
+    const res = await fetch(API + '/api/auth/login', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password: pass }),
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.error || 'Error al iniciar sesión'; return; }
+    if (data.user.role !== 'ADMIN') { err.textContent = 'No tienes permisos de administrador.'; return; }
+    authToken = data.token;
+    localStorage.setItem('qb_admin_token', authToken);
+    document.getElementById('admin-name').textContent = data.user.name || data.user.email;
+    showApp();
+  } catch(e) { err.textContent = 'Error de conexión.'; }
+}
+
+document.getElementById('login-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+function doLogout() {
+  localStorage.removeItem('qb_admin_token');
+  authToken = null;
+  location.reload();
+}
+
+async function api(path, opts={}) {
+  const res = await fetch(API + path, {
+    headers: { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  return res.json();
+}
+
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('sidebar').style.display = 'flex';
+  document.getElementById('main-content').style.display = 'block';
+  loadDashboard();
+}
+
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (id === 'dashboard') loadDashboard();
+  if (id === 'users') { currentPage = 1; loadUsers(); }
+  if (id === 'rooms') loadRooms();
+  if (id === 'reports') loadReports();
+}
+
+// ─── DASHBOARD ──────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const s = await api('/api/admin/stats');
+  document.getElementById('st-total').textContent   = s.totalUsers ?? '—';
+  document.getElementById('st-online').textContent  = s.activeUsers ?? '—';
+  document.getElementById('st-msgs').textContent    = s.totalMessages ?? '—';
+  document.getElementById('st-rooms').textContent   = s.totalRooms ?? '—';
+  document.getElementById('st-reports').textContent = s.pendingReports ?? '—';
+}
+
+// ─── USERS ──────────────────────────────────────────────────────────────────
+function searchUsers(q) {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => { currentPage = 1; loadUsers(q); }, 400);
+}
+
+async function loadUsers(q = document.getElementById('user-search')?.value || '') {
+  const data = await api(`/api/admin/users?q=${encodeURIComponent(q)}&page=${currentPage}&limit=30`);
+  const tbody = document.getElementById('user-tbody');
+  tbody.innerHTML = '';
+  (data.users || []).forEach(u => {
+    const initials = (u.name || u.email || '?').substring(0, 2).toUpperCase();
+    const avatarHtml = u.avatar
+      ? `<img class="avatar" src="${u.avatar}" alt="${u.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+      : '';
+    const placeholderStyle = u.avatar ? 'display:none' : '';
+    const statusBadge = {'ACTIVE':'badge-active','BANNED':'badge-banned','SUSPENDED':'badge-suspended'}[u.status] || 'badge-user';
+    const roleBadge = u.role === 'ADMIN' ? 'badge-admin' : 'badge-user';
+    const lastSeen = u.lastSeen ? new Date(u.lastSeen).toLocaleDateString('es') : '—';
+    const createdAt = u.createdAt ? new Date(u.createdAt).toLocaleDateString('es') : '—';
+    tbody.innerHTML += `
+    <tr>
+      <td>
+        <div class="user-cell">
+          ${avatarHtml}
+          <div class="avatar-placeholder" style="${placeholderStyle}">${initials}</div>
+          <div class="user-info">
+            <div class="name">${u.name || '—'}</div>
+            <div class="alias">@${u.alias || '—'}</div>
+          </div>
+        </div>
+      </td>
+      <td style="color:var(--muted);font-size:12px">${u.email}</td>
+      <td><span class="badge ${statusBadge}">${u.status}</span></td>
+      <td><span class="badge ${roleBadge}">${u.role}</span></td>
+      <td><span class="badge ${u.isOnline ? 'badge-online':'badge-offline'}">${u.isOnline ? 'En línea':'Offline'}</span></td>
+      <td style="color:var(--muted);font-size:12px">${createdAt}</td>
+      <td>
+        <button class="btn btn-sm btn-primary" onclick='openUserModal(${JSON.stringify(u)})'>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Gestionar
+        </button>
+      </td>
+    </tr>`;
+  });
+  // Pagination
+  const pg = document.getElementById('user-pagination');
+  pg.innerHTML = '';
+  for (let i = 1; i <= (data.pages || 1); i++) {
+    pg.innerHTML += `<button class="page-btn${i===currentPage?' active':''}" onclick="currentPage=${i};loadUsers()">${i}</button>`;
+  }
+}
+
+function openUserModal(u) {
+  currentUserId = u.id;
+  document.getElementById('modal-user-name').textContent = u.name || u.email;
+  document.getElementById('modal-user-email').textContent = u.email + ' · @' + (u.alias||'—');
+  document.getElementById('new-pass-input').value = '';
+  document.getElementById('modal-user').classList.add('open');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+async function setStatus(status) {
+  await api(`/api/admin/users/${currentUserId}/status`, { method: 'PATCH', body: { status } });
+  closeModal('modal-user');
+  showToast('Estado actualizado', 'success');
+  loadUsers();
+}
+
+async function setPassword() {
+  const pass = document.getElementById('new-pass-input').value;
+  if (!pass || pass.length < 6) { showToast('La contraseña debe tener al menos 6 caracteres', 'error'); return; }
+  const r = await api(`/api/admin/users/${currentUserId}/password`, { method: 'PATCH', body: { password: pass } });
+  if (r.ok) { showToast('Contraseña actualizada', 'success'); document.getElementById('new-pass-input').value=''; }
+  else showToast(r.error || 'Error', 'error');
+}
+
+function confirmDelete() {
+  closeModal('modal-user');
+  document.getElementById('modal-delete').classList.add('open');
+}
+
+async function deleteUser() {
+  const r = await api(`/api/admin/users/${currentUserId}`, { method: 'DELETE' });
+  closeModal('modal-delete');
+  if (r.ok) { showToast('Usuario eliminado permanentemente', 'success'); loadUsers(); }
+  else showToast(r.error || 'Error al eliminar', 'error');
+}
+
+// ─── ROOMS ──────────────────────────────────────────────────────────────────
+async function loadRooms() {
+  const data = await api('/api/admin/rooms');
+  const tbody = document.getElementById('rooms-tbody');
+  tbody.innerHTML = '';
+  (data.rooms || []).forEach(r => {
+    tbody.innerHTML += `
+    <tr>
+      <td style="font-family:monospace;font-size:11px;color:var(--muted)">${r.id.substring(0,32)}...</td>
+      <td>${r._count?.participants ?? '—'}</td>
+      <td>${r._count?.messages ?? '—'}</td>
+      <td style="color:var(--muted);font-size:12px">${new Date(r.createdAt).toLocaleDateString('es')}</td>
+    </tr>`;
+  });
+}
+
+// ─── REPORTS ────────────────────────────────────────────────────────────────
+async function loadReports() {
+  const data = await api('/api/admin/reports?status=PENDING');
+  const tbody = document.getElementById('reports-tbody');
+  tbody.innerHTML = '';
+  if (!Array.isArray(data) || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">Sin reportes pendientes</td></tr>';
+    return;
+  }
+  data.forEach(r => {
+    tbody.innerHTML += `
+    <tr>
+      <td><div class="user-cell">${r.reporter?.avatar ? `<img class="avatar" src="${r.reporter.avatar}">` : ''}<span>${r.reporter?.name||'—'}</span></div></td>
+      <td><div class="user-cell">${r.reported?.avatar ? `<img class="avatar" src="${r.reported.avatar}">` : ''}<span>${r.reported?.name||'—'}</span></div></td>
+      <td style="color:var(--muted);font-size:12px">${r.reason||'—'}</td>
+      <td><span class="badge ${r.status==='PENDING'?'badge-suspended':'badge-active'}">${r.status}</span></td>
+      <td>
+        <button class="btn btn-sm btn-primary" onclick="resolveReport('${r.id}')">Resolver</button>
+      </td>
+    </tr>`;
+  });
+}
+
+async function resolveReport(id) {
+  await api(`/api/admin/reports/${id}`, { method: 'PATCH', body: { status: 'RESOLVED' } });
+  showToast('Reporte resuelto', 'success');
+  loadReports();
+}
+
+// ─── TOAST ──────────────────────────────────────────────────────────────────
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+if (authToken) {
+  fetch(API + '/api/auth/me', { headers: { 'Authorization': 'Bearer ' + authToken } })
+    .then(r => r.json())
+    .then(u => {
+      if (u && u.role === 'ADMIN') {
+        document.getElementById('admin-name').textContent = u.name || u.email;
+        showApp();
+      }
+    }).catch(() => {});
+}
+</script>
+</body>
+</html>
